@@ -2,6 +2,7 @@
   "name": "@webcheck/server",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../.env --watch src/index.ts",

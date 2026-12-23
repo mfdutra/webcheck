@@ -7,6 +7,12 @@ The account page exports all lists to a CSV file and imports the same format. Th
 `Section`, `Entry` and `Checked` (`yes` or `no`, optional), with one row per entry. Neighbouring rows with
 the same names belong together. Importing always adds new lists.
 
+## Use it for free
+
+You can use the app at https://mfdutra.com/webcheck/ for free. It is run on a best-effort basis, with no
+guarantee of availability or data integrity: it may be offline at times, and data may be lost. Export your
+lists from the account page now and then to keep a copy of your own.
+
 ## Development
 
 Needs Node 24+ and a Postgres server. The defaults expect Postgres on `localhost:5432` with an
@@ -73,3 +79,8 @@ To build on a Mac with Apple silicon for an Intel or AMD server:
 Without Docker: `npm run build`, `npm run db:migrate`, then `npm start`, with the same settings in `.env`.
 
 To try the app on a phone, it needs an HTTPS address too, such as a tunnel, with `ORIGIN` set to it.
+
+## License
+
+WebCheck is free software under the GNU General Public License, version 3. It comes with no warranty. See
+[LICENSE](LICENSE).
