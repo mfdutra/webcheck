@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import helmet from '@fastify/helmet'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify'
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify'
 import {
   hasZodFastifySchemaValidationErrors,
   serializerCompiler,
@@ -15,6 +20,8 @@ import { checklistRoutes } from './checklists/routes.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db/index.ts'
 import { Forbidden, NotFound } from './errors.ts'
+import { mcpRoutes } from './mcp/routes.ts'
+import { tokenRoutes } from './mcp/tokens.ts'
 
 const CLIENT_DIST = fileURLToPath(new URL('../../client/dist', import.meta.url))
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
@@ -70,20 +77,24 @@ export const buildApp = async ({
     strictTransportSecurity: config.origin.startsWith('https:') && { includeSubDomains: false },
   })
 
+  const guard = (scope: FastifyInstance) => {
+    // CSRF defence on top of the SameSite cookie. The MCP specification asks for it too.
+    scope.addHook('onRequest', async (request) => {
+      const { origin } = request.headers
+      if (origin && origin !== config.origin && !SAFE_METHODS.includes(request.method)) {
+        throw new Forbidden('Cross-origin request refused')
+      }
+    })
+    scope.addHook('onSend', async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store')
+    })
+  }
+
   await app.register(
     async (api) => {
       const context = { db, config, providers }
 
-      // CSRF defence on top of the SameSite cookie.
-      api.addHook('onRequest', async (request) => {
-        const { origin } = request.headers
-        if (origin && origin !== config.origin && !SAFE_METHODS.includes(request.method)) {
-          throw new Forbidden('Cross-origin request refused')
-        }
-      })
-      api.addHook('onSend', async (_request, reply) => {
-        reply.header('Cache-Control', 'no-store')
-      })
+      guard(api)
       api.setNotFoundHandler(async () => {
         throw new NotFound('Route')
       })
@@ -91,9 +102,16 @@ export const buildApp = async ({
       await registerSessions(api, context)
       await api.register(authRoutes, { ...context, prefix: '/auth' })
       await api.register(checklistRoutes, context)
+      await api.register(tokenRoutes, context)
     },
     { prefix: '/api' },
   )
+
+  // Outside /api, so that it never sees sessions: only access tokens work here.
+  await app.register(async (scope) => {
+    guard(scope)
+    await scope.register(mcpRoutes, { db })
+  })
 
   // In development Vite serves the client; in production this process does.
   if (existsSync(CLIENT_DIST)) {

@@ -266,6 +266,7 @@ a {
   font: inherit;
 }
 
+.field input::placeholder,
 .add-form input::placeholder {
   color: var(--muted);
   opacity: 1;
@@ -274,6 +275,25 @@ a {
 .add-form {
   display: flex;
   gap: 8px;
+}
+
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.check-field input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.break {
+  overflow-wrap: anywhere;
 }
 
 .editable {

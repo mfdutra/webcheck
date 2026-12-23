@@ -21,6 +21,8 @@
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/session": "^11.2.2",
     "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@simplewebauthn/server": "^14.2.1",
     "@webcheck/shared": "^0.1.0",
     "drizzle-orm": "^0.45.4",
@@ -32,6 +34,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/papaparse": "^5.5.3",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",

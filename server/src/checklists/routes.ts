@@ -15,16 +15,11 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { currentUserId, requireUser } from '../auth/require-user.ts'
 import type { Db } from '../db/index.ts'
-import { Conflict, NotFound } from '../errors.ts'
+import { Conflict, found } from '../errors.ts'
 import { fromCsv, toCsv } from './csv.ts'
 import { createChecklistRepository } from './repository.ts'
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024
-
-const found = <T>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new NotFound(what)
-  return value
-}
 
 export const checklistRoutes = async (instance: FastifyInstance, { db }: { db: Db }) => {
   const app = instance.withTypeProvider<ZodTypeProvider>()
@@ -176,9 +171,11 @@ export const checklistRoutes = async (instance: FastifyInstance, { db }: { db: D
         .code(201)
         .send(
           found(
-            await repository.addEntry(currentUserId(request), request.params.id, request.body.text),
+            await repository.addEntries(currentUserId(request), request.params.id, [
+              request.body.text,
+            ]),
             'Section',
-          ),
+          )[0]!,
         ),
   )
 

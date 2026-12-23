@@ -27,6 +27,27 @@ export const passkeySchema = z.object({
 })
 export type Passkey = z.infer<typeof passkeySchema>
 
+/* ---------- Access tokens ---------- */
+
+export const accessTokenSchema = z.object({
+  id: z.uuid(),
+  label: z.string(),
+  canWrite: z.boolean(),
+  createdAt: z.iso.datetime(),
+  lastUsedAt: z.iso.datetime().nullable(),
+})
+export type AccessToken = z.infer<typeof accessTokenSchema>
+
+export const accessTokenCreateSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  canWrite: z.boolean(),
+})
+export type AccessTokenCreate = z.infer<typeof accessTokenCreateSchema>
+
+/** The only reply that ever holds the token itself. */
+export const accessTokenCreatedSchema = accessTokenSchema.extend({ token: z.string() })
+export type AccessTokenCreated = z.infer<typeof accessTokenCreatedSchema>
+
 /* ---------- Check lists ---------- */
 
 export const titleSchema = z.string().trim().min(1).max(200)

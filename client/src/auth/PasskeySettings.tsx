@@ -54,7 +54,7 @@ export const PasskeySettings = () => {
                 className="icon-button"
                 label={`Remove ${label}`}
                 title={`Remove “${label}”?`}
-                message="It will no longer sign you in, and your other devices will be signed out."
+                message="It will no longer sign you in, and your other devices will be signed out. Access tokens keep working until you remove them."
                 action="Remove passkey"
                 disabled={!online}
                 onConfirm={() => remove.mutate(id)}

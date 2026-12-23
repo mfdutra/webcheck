@@ -7,6 +7,24 @@ The account page exports all lists to a CSV file and imports the same format. Th
 `Section`, `Entry` and `Checked` (`yes` or `no`, optional), with one row per entry. Neighbouring rows with
 the same names belong together. Importing always adds new lists.
 
+## Use it from an AI assistant
+
+Assistants that support [MCP](https://modelcontextprotocol.io) can read your lists and, if you allow it, create
+lists, add to them, and check or reset entries. They cannot rename or delete anything.
+
+1. On the account page, under "AI assistants", create an access token. It is shown only once.
+2. Give the assistant the address from the same page, and the token as a bearer token. In Claude Code:
+
+   ```bash
+   claude mcp add --transport http webcheck https://mfdutra.com/webcheck/mcp --header "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+   In Claude's apps, add a custom connector with the same address, and an `Authorization` header with the
+   value `Bearer YOUR_TOKEN`.
+
+A token opens your lists without a passkey, so keep it as safe as a password, and remove it from the account
+page when you no longer need it. Whatever an assistant reads is sent to the company that runs it.
+
 ## Use it for free
 
 You can use the app at https://mfdutra.com/webcheck/ for free. It is run on a best-effort basis, with no
@@ -79,6 +97,9 @@ passkey unusable.
 
 To build on a Mac with Apple silicon for an Intel or AMD server:
 `docker build --platform linux/amd64 -t webcheck .`
+
+AI assistants connect to `/mcp` under the app's address. Nothing extra is needed, as long as the proxy passes on
+the `Authorization` header, which nginx does by default.
 
 Without Docker: `npm run build`, `npm run db:migrate`, then `npm start`, with the same settings in `.env`.
 

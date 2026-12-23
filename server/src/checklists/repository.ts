@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Checklist, Entry, EntryUpdate, Layout, Section } from '@webcheck/shared'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { Db } from '../db/index.ts'
+import type { Db, Tx } from '../db/index.ts'
 import { checklists, entries, sections } from '../db/schema.ts'
 import type { ImportedChecklist } from './csv.ts'
 
@@ -12,7 +12,7 @@ const sameIds = (a: string[], b: string[]) =>
  * Every method takes the user ID and only touches rows that user owns. Methods
  * resolve to undefined when the target does not exist or belongs to someone else.
  */
-export const createChecklistRepository = (db: Db) => {
+export const createChecklistRepository = (db: Db | Tx) => {
   const ownedChecklist = (userId: string, id: string) =>
     and(eq(checklists.id, id), eq(checklists.userId, userId))
 
@@ -64,8 +64,11 @@ export const createChecklistRepository = (db: Db) => {
       return { ...row!, sections: [] }
     },
 
-    /** Adds whole lists at once, keeping their order: the first is shown first. */
-    addAll: (userId: string, lists: ImportedChecklist[]) => {
+    /**
+     * Adds whole lists at once, keeping their order: the first is shown first.
+     * Resolves to their IDs.
+     */
+    addAll: (userId: string, lists: ImportedChecklist[]): Promise<string[]> => {
       const now = Date.now()
       const listRows = lists.map(({ title, sections }, index) => ({
         id: randomUUID(),
@@ -103,6 +106,7 @@ export const createChecklistRepository = (db: Db) => {
           select section_id, text, checked, position
           from jsonb_to_recordset(${JSON.stringify(entryRows)}::jsonb)
             as v(section_id uuid, text text, checked boolean, position int)`)
+        return listRows.map(({ id }) => id)
       })
     },
 
@@ -230,19 +234,39 @@ export const createChecklistRepository = (db: Db) => {
           .returning({ id: sections.id })
       )[0],
 
-    addEntry: async (userId: string, sectionId: string, text: string): Promise<Entry | undefined> => {
+    /** Adds entries to the end of a section, in this order. */
+    addEntries: async (
+      userId: string,
+      sectionId: string,
+      texts: string[],
+    ): Promise<Entry[] | undefined> => {
       const owned = await db.$count(sections, ownedSection(userId, sectionId))
       if (owned === 0) return undefined
-      const [row] = await db
+      return db
         .insert(entries)
-        .values({
-          sectionId,
-          text,
-          position: sql`(select coalesce(max(e.position), -1) + 1 from ${entries} e where e.section_id = ${sectionId})`,
-        })
+        .values(
+          texts.map((text, index) => ({
+            sectionId,
+            text,
+            position: sql`(select coalesce(max(e.position), -1) + 1 from ${entries} e where e.section_id = ${sectionId}) + ${index}::int`,
+          })),
+        )
         .returning({ id: entries.id, text: entries.text, checked: entries.checked })
-      return row
     },
+
+    /** Ticks or unticks several entries: all of them, or none if any is missing. */
+    setChecked: (userId: string, ids: string[], checked: boolean): Promise<true | undefined> =>
+      db.transaction(async (tx) => {
+        const unique = [...new Set(ids)]
+        const found = await tx
+          .select({ id: entries.id })
+          .from(entries)
+          .where(and(inArray(entries.id, unique), inArray(entries.sectionId, ownedSectionIds(userId))))
+          .for('update')
+        if (found.length !== unique.length) return undefined
+        await tx.update(entries).set({ checked }).where(inArray(entries.id, unique))
+        return true
+      }),
 
     updateEntry: async (userId: string, id: string, changes: EntryUpdate) =>
       (

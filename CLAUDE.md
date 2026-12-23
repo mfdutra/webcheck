@@ -40,6 +40,15 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
   provider that creates accounts must apply it too.
 - There is no account recovery: losing every passkey loses the account.
 
+## MCP and access tokens (`server/src/mcp/`)
+
+- `/mcp` serves AI assistants, stateless, with the official SDK v2. It sits outside `/api` so that sessions never
+  apply: it takes only access tokens, and access tokens work nowhere else.
+- Only the SHA-256 of a token is stored, and the token is shown once. Removing a passkey leaves tokens alone.
+- Tools (`tools.ts`) call the repository with the token's user ID. A read-only token is not offered the tools
+  that write. Return errors through `respond()`, which hides internal ones.
+- There are deliberately no tools that delete or rename.
+
 ## Data rules
 
 - Every repository method takes the user ID and filters by owner. Other users' rows give 404, not 403.

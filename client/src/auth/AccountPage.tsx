@@ -7,6 +7,7 @@ import { api, errorMessage } from '../api.ts'
 import { TransferSettings } from '../checklists/TransferSettings.tsx'
 import { BackLink } from '../components/BackLink.tsx'
 import { setUser, useOnline } from '../query.ts'
+import { TokenSettings } from '../tokens/TokenSettings.tsx'
 import { providerUi } from './providers.ts'
 import { useProviders } from './use-providers.ts'
 
@@ -32,6 +33,7 @@ export const AccountPage = ({ user }: { user: User }) => {
         return <Settings key={id} />
       })}
       <TransferSettings />
+      <TokenSettings />
       <button
         type="button"
         className="button"

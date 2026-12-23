@@ -185,6 +185,42 @@ test('export lists to CSV and import them again', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Trip.*1 of 2 checked/ })).toHaveCount(2)
 })
 
+test('create an access token, use it, and remove it', async ({ page, baseURL }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await page.getByRole('link', { name: 'Account' }).click()
+  const address = page.getByLabel('Address', { exact: true })
+  await expect(address).toHaveValue(`${baseURL}mcp`)
+
+  await page.getByLabel('Token name').fill('My assistant')
+  await page.getByLabel('Allow it to create lists').check()
+  await page.getByRole('button', { name: 'Create access token' }).click()
+  const token = await page.getByLabel('New access token', { exact: true }).inputValue()
+  const callTool = () =>
+    page.request.post(`${baseURL}mcp`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'create_checklist', arguments: { title: 'From an assistant', sections: [] } },
+      },
+    })
+  expect((await callTool()).status()).toBe(200)
+
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.reload()
+  await expect(page.getByText(/Can change lists.*Last used/)).toBeVisible()
+  await expect(page.getByLabel('New access token', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Remove My assistant' }).click()
+  await page.getByRole('button', { name: 'Remove token', exact: true }).click()
+  await expect(page.getByText('My assistant')).toHaveCount(0)
+  expect((await callTool()).status()).toBe(401)
+
+  await page.getByRole('link', { name: 'All lists' }).click()
+  await expect(page.getByRole('link', { name: /From an assistant/ })).toBeVisible()
+})
+
 test('asks for nothing outside its base path', async ({ page, baseURL }) => {
   const requested: string[] = []
   page.on('request', (request) => requested.push(request.url()))

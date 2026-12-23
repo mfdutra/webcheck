@@ -63,6 +63,24 @@ export const passkeys = pgTable(
   (t) => [index().on(t.userId)],
 )
 
+/** Lets a program, such as an AI assistant, use the MCP endpoint as the user. */
+export const accessTokens = pgTable(
+  'access_tokens',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    label: text().notNull(),
+    /** SHA-256 of the token, which itself is never stored. */
+    tokenHash: text().notNull().unique(),
+    canWrite: boolean().notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index().on(t.userId)],
+)
+
 export const checklists = pgTable(
   'checklists',
   {
