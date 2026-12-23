@@ -36,6 +36,8 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
   be removed.
 - Account names are unique, ignoring case. Providers must add users with `createUser()`
   (`server/src/auth/users.ts`), which enforces it.
+- New accounts are limited to 5 an hour per IPv4 address or IPv6 /60, in memory (`sign-up-limit.ts`). A new
+  provider that creates accounts must apply it too.
 - There is no account recovery: losing every passkey loses the account.
 
 ## Data rules

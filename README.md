@@ -58,6 +58,9 @@ To serve the app under a path, such as `https://example.com/webcheck/`, include 
 use `location /webcheck/` in the proxy. No rebuild is needed, and it does not matter whether the proxy
 removes the path before passing requests on.
 
+Each address can create 5 accounts an hour (for IPv6, each /60 block). This relies on `X-Forwarded-For`: if
+the proxy does not send the visitor's address, all visitors share one limit.
+
 To update, get the new code and repeat step 3. Database migrations run each time the container starts, so
 back up the database first, and run a single container.
 

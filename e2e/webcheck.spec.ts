@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { addAuthenticator, createList, entryTexts, plugIn, signUp } from './helpers.ts'
+import {
+  addAuthenticator,
+  connectFrom,
+  createList,
+  entryTexts,
+  plugIn,
+  randomIpBlock,
+  signUp,
+} from './helpers.ts'
 
 test('sign up, run a list, reset it, and sign back in', async ({ page }) => {
   await addAuthenticator(page)
@@ -217,4 +225,31 @@ test('refuses a name that is already taken', async ({ page }) => {
   await page.getByLabel('Your name').fill(`${name} II`)
   await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('heading', { name: 'Your lists' })).toBeVisible()
+})
+
+test('limits new accounts per network', async ({ page }) => {
+  const { cdp, authenticatorId } = await addAuthenticator(page)
+  const block = randomIpBlock()
+  const signUpFrom = async (address: string) => {
+    // The virtual authenticator only has room for three passkeys.
+    await cdp.send('WebAuthn.clearCredentials', { authenticatorId })
+    await page.context().clearCookies()
+    await connectFrom(page, address)
+    await signUp(page)
+  }
+  for (const digit of [1, 2, 3, 4, 5]) await signUpFrom(`${block}${digit}::1`)
+
+  await page.context().clearCookies()
+  await connectFrom(page, `${block}6::1`)
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Your name').fill('One too many')
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/Too many accounts.*minutes/)
+
+  // Signing in still works, and so does signing up from elsewhere.
+  await page.getByRole('button', { name: 'I already have an account' }).click()
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
+  await expect(page.getByRole('heading', { name: 'Your lists' })).toBeVisible()
+  await signUpFrom(`${randomIpBlock()}0::1`)
 })

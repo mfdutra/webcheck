@@ -17,6 +17,7 @@ import { passkeys, sessions, users } from '../db/schema.ts'
 import { BadRequest, Conflict, NotFound } from '../errors.ts'
 import { type AuthProvider, countAllCredentials, signIn } from './provider.ts'
 import { currentUserId, requireUser } from './require-user.ts'
+import { createSignUpLimit } from './sign-up-limit.ts'
 import { assertNameIsFree, createUser } from './users.ts'
 
 const RP_NAME = 'WebCheck'
@@ -106,11 +107,14 @@ export const passkeyProvider: AuthProvider = {
 
     /* Creating an account */
 
+    const signUpLimit = createSignUpLimit(instance)
+
     app.post(
       '/register/options',
       { schema: { body: z.object({ name: userNameSchema }) } },
       async (request) => {
         const user = { id: randomUUID(), name: request.body.name }
+        await signUpLimit.assertAllowed(request)
         await assertNameIsFree(db, user.name)
         const options = await registrationOptions(config, user)
         setCeremony(request, { kind: 'register', userId: user.id, name: user.name }, options.challenge)
@@ -129,10 +133,12 @@ export const passkeyProvider: AuthProvider = {
       async (request) => {
         const { challenge, userId, name } = await takeCeremony(request, 'register')
         const credential = await verifyRegistration(config, request.body.response, challenge)
-        await db.transaction(async (tx) => {
-          await createUser(tx, { id: userId, name })
-          await tx.insert(passkeys).values({ ...credential, userId, label: 'Passkey 1' })
-        })
+        await signUpLimit.count(request, () =>
+          db.transaction(async (tx) => {
+            await createUser(tx, { id: userId, name })
+            await tx.insert(passkeys).values({ ...credential, userId, label: 'Passkey 1' })
+          }),
+        )
         await signIn(request, userId)
         return { id: userId, name }
       },

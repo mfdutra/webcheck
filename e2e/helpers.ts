@@ -1,10 +1,20 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { type CDPSession, expect, type Page } from '@playwright/test'
+
+/** The first 60 bits of an address. Add one hex digit and `::1` to complete it. */
+export const randomIpBlock = () =>
+  `2001:db8:${randomInt(0x10000).toString(16)}:${randomInt(1, 0x1000).toString(16)}`
+
+/** Pretends to connect from this address, as the server trusts proxies on this machine. */
+export const connectFrom = (page: Page, address: string) =>
+  page.setExtraHTTPHeaders({ 'X-Forwarded-For': address })
 
 /** Adds a virtual platform authenticator that approves every request. */
 export const addAuthenticator = async (page: Page) => {
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('WebAuthn.enable')
+  // Each test gets its own address, since sign-ups are limited per address.
+  await connectFrom(page, `${randomIpBlock()}0::1`)
   return { cdp, authenticatorId: await plugIn(cdp) }
 }
 
