@@ -1,0 +1,148 @@
+import { expect, test } from '@playwright/test'
+import { addAuthenticator, createList, entryTexts, plugIn, signUp } from './helpers.ts'
+
+test('sign up, run a list, reset it, and sign back in', async ({ page }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Weekend trip', { Clothes: ['Socks', 'Jacket'], Tech: ['Charger'] })
+  await page.getByRole('link', { name: 'Done' }).click()
+
+  await page.getByRole('checkbox', { name: 'Socks' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Socks' })).toBeChecked()
+  await page.getByRole('checkbox', { name: 'Charger' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Charger' })).toBeChecked()
+  await expect(page.getByRole('status')).toHaveText('2 of 3 checked')
+  await page.waitForLoadState('networkidle')
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: 'Socks' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Jacket' })).not.toBeChecked()
+
+  await page.getByRole('checkbox', { name: 'Jacket' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Jacket' })).toBeChecked()
+  await expect(page.getByRole('status')).toHaveText('All done')
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(page.getByRole('status')).toHaveText('0 of 3 checked')
+
+  await page.getByRole('link', { name: 'Account' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
+  await expect(page.getByRole('link', { name: /Weekend trip.*0 of 3 checked/ })).toBeVisible()
+})
+
+test('rapid ticks all stick', async ({ page }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  const entries = Array.from({ length: 8 }, (_, index) => `Item ${index}`)
+  await createList(page, 'Fast', { All: entries })
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('checkbox').first().waitFor()
+  await page.evaluate(() =>
+    document.querySelectorAll<HTMLInputElement>('.entry input').forEach((input) => input.click()),
+  )
+  await expect(page.getByRole('status')).toHaveText('All done')
+  await page.waitForLoadState('networkidle')
+  await page.reload()
+  await expect(page.getByRole('status')).toHaveText('All done')
+})
+
+test('reorder entries by dragging and by keyboard, and move sections', async ({ page }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Order', { First: ['one', 'two', 'three'], Second: ['four'], Third: [] })
+
+  const drag = async (entry: string, onto: string) => {
+    const box = async (name: string) =>
+      (await page.getByRole('button', { name: `Move ${name}`, exact: true }).boundingBox())!
+    const [from, to] = [await box(entry), await box(onto)]
+    await page.mouse.move(from.x + 20, from.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 20, to.y + 22, { steps: 15 })
+    await page.mouse.up()
+  }
+
+  await drag('three', 'one')
+  await expect.poll(() => entryTexts(page, 'First')).toEqual(['three', 'one', 'two'])
+  await drag('one', 'four')
+  await expect.poll(() => entryTexts(page, 'First')).toEqual(['three', 'two'])
+  await expect.poll(async () => (await entryTexts(page, 'Second')).toSorted()).toEqual(['four', 'one'])
+  const second = await entryTexts(page, 'Second')
+
+  // Straight after the drop, on purpose: it must build on the unsaved move.
+  await page.getByRole('button', { name: 'Move three', exact: true }).focus()
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(100)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Space')
+  await expect.poll(() => entryTexts(page, 'First')).toEqual(['two', 'three'])
+
+  await page.getByRole('button', { name: 'Move Third up' }).click()
+  await page.waitForLoadState('networkidle')
+  await page.reload()
+  await expect.poll(() => entryTexts(page, 'First')).toEqual(['two', 'three'])
+  expect(await entryTexts(page, 'Second')).toEqual(second)
+  await expect(page.getByLabel('Section name', { exact: true })).toHaveCount(3)
+  expect(
+    await page
+      .getByLabel('Section name', { exact: true })
+      .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
+  ).toEqual(['First', 'Third', 'Second'])
+})
+
+test('opened lists stay readable offline, and only readable', async ({ page, context }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Offline list', { Only: ['Torch'] })
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.waitForTimeout(1500) // The offline copy is written at most once a second.
+
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('can’t be reached')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Torch' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeDisabled()
+  await page.getByRole('link', { name: 'All lists' }).click()
+  await expect(page.getByRole('link', { name: /Offline list/ })).toBeVisible()
+
+  await context.setOffline(false)
+  await expect(page.getByText('can’t be reached')).toBeHidden({ timeout: 8000 })
+  await page.getByRole('link', { name: /Offline list/ }).click()
+  await page.getByRole('checkbox', { name: 'Torch' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Torch' })).toBeChecked()
+  await expect(page.getByRole('status')).toHaveText('All done')
+})
+
+test('a failed tick rolls back', async ({ page }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Flaky', { Only: ['Torch'] })
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.route('**/api/entries/*', (route) => route.abort())
+  await page.getByRole('checkbox', { name: 'Torch' }).click()
+  await expect(page.getByText('Could not reach the server')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Torch' })).not.toBeChecked()
+})
+
+test('add a second passkey, then remove the first', async ({ page }) => {
+  const { cdp, authenticatorId } = await addAuthenticator(page)
+  await signUp(page)
+  await page.getByRole('link', { name: 'Account' }).click()
+  await expect(page.getByLabel('Passkey name')).toHaveValue('Passkey 1')
+  await expect(page.getByRole('button', { name: /^Remove/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await expect(page.getByText('already has a passkey')).toBeVisible()
+
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
+  await plugIn(cdp)
+  await page.getByRole('button', { name: 'Add a passkey' }).click()
+  await expect(page.getByLabel('Passkey name')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Remove Passkey 1' }).click()
+  await page.getByRole('button', { name: 'Remove passkey', exact: true }).click()
+  await expect(page.getByLabel('Passkey name')).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
+  await expect(page.getByRole('heading', { name: 'Your lists' })).toBeVisible()
+})
