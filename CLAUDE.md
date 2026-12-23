@@ -34,6 +34,8 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
   `buildApp`'s `providers`, and register its UI in `client/src/auth/providers.ts`.
 - Removing a passkey signs out the user's other sessions. The last credential across all providers cannot
   be removed.
+- Account names are unique, ignoring case. Providers must add users with `createUser()`
+  (`server/src/auth/users.ts`), which enforces it.
 - There is no account recovery: losing every passkey loses the account.
 
 ## Data rules

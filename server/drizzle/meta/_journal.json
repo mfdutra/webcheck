@@ -8,6 +8,13 @@
       "when": 1797993770306,
       "tag": "0000_square_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797999829164,
+      "tag": "0001_unique_user_names",
+      "breakpoints": true
     }
   ]
 }

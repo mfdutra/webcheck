@@ -9,7 +9,14 @@ export type AuthProviderId = z.infer<typeof authProviderIdSchema>
 export const userSchema = z.object({ id: z.uuid(), name: z.string() })
 export type User = z.infer<typeof userSchema>
 
-export const userNameSchema = z.string().trim().min(1).max(80)
+/** Tidied so that names that look the same are the same. */
+export const userNameSchema = z
+  .string()
+  .normalize()
+  .trim()
+  .overwrite((name) => name.replace(/\s+/g, ' '))
+  .min(1)
+  .max(80)
 export const passkeyLabelSchema = z.string().trim().min(1).max(80)
 
 export const passkeySchema = z.object({

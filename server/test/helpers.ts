@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import type { AuthProviderId } from '@webcheck/shared'
 import { sql } from 'drizzle-orm'
 import type { InjectOptions } from 'fastify'
 import { buildApp } from '../src/app.ts'
 import { passkeyProvider } from '../src/auth/passkey.ts'
 import { type AuthProvider, signIn } from '../src/auth/provider.ts'
+import { createUser } from '../src/auth/users.ts'
 import type { Config } from '../src/config.ts'
 import { createDb, migrateDb } from '../src/db/index.ts'
 import { users } from '../src/db/schema.ts'
@@ -28,8 +30,8 @@ const testProvider: AuthProvider = {
   countCredentials: async () => 0,
   routes: async (app, { db }) => {
     app.post('/login', async (request) => {
-      const [user] = await db.insert(users).values({ name: 'Test' }).returning()
-      await signIn(request, user!.id)
+      const user = await createUser(db, { name: `Test ${randomUUID()}` })
+      await signIn(request, user.id)
       return user
     })
   },

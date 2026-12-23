@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createUser } from '../src/auth/users.ts'
 import { passkeys, sessions } from '../src/db/schema.ts'
 import { createTestApp } from './helpers.ts'
 
@@ -25,7 +26,7 @@ describe('sessions', () => {
 
   it('signs in and out, invalidating the old cookie', async () => {
     const { client, userId } = await t.signedInClient()
-    expect((await client('GET', '/auth/me')).json()).toEqual({ id: userId, name: 'Test' })
+    expect((await client('GET', '/auth/me')).json()).toMatchObject({ id: userId })
     expect((await client('POST', '/auth/logout')).statusCode).toBe(204)
     expect(await t.db.$count(sessions, eq(sessions.userId, userId))).toBe(0)
     expect((await client('GET', '/auth/me')).statusCode).toBe(401)
@@ -44,6 +45,29 @@ describe('sessions', () => {
       headers: { origin: 'https://evil.example' },
     })
     expect(response.statusCode).toBe(403)
+  })
+})
+
+describe('account names', () => {
+  const attempt = (name: string) =>
+    t.createClient()('POST', '/auth/passkey/register/options', { name })
+
+  it('are unique, ignoring case and spacing', async () => {
+    await createUser(t.db, { name: 'Zoë Smith' })
+    const statuses = await Promise.all(
+      ['Zoë Smith', 'ZOË SMITH', '  zoë   smith ', 'Zoe\u0308 Smith', 'Zoë Smithson'].map(
+        async (name) => (await attempt(name)).statusCode,
+      ),
+    )
+    expect(statuses).toEqual([409, 409, 409, 409, 200])
+    expect((await attempt('Zoë Smith')).json().message).toMatch(/already taken/)
+  })
+
+  it('go to only one of two simultaneous sign-ups', async () => {
+    const results = await Promise.allSettled(
+      ['Racer', 'racer'].map((name) => createUser(t.db, { name })),
+    )
+    expect(results.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected'])
   })
 })
 

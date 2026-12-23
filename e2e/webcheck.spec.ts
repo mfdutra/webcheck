@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { addAuthenticator, createList, entryTexts, plugIn, signUp } from './helpers.ts'
 
@@ -197,4 +198,23 @@ test('asks for nothing outside its base path', async ({ page, baseURL }) => {
 
   expect(requested.length).toBeGreaterThan(5)
   expect(requested.filter((url) => !url.startsWith(baseURL!))).toEqual([])
+})
+
+test('refuses a name that is already taken', async ({ page }) => {
+  const { cdp, authenticatorId } = await addAuthenticator(page)
+  const name = `Grace ${randomUUID()}`
+  await signUp(page, name)
+  await page.getByRole('link', { name: 'Account' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Your name').fill(name.toUpperCase())
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('alert')).toHaveText(/already taken/)
+  const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId })
+  expect(credentials).toHaveLength(1)
+
+  await page.getByLabel('Your name').fill(`${name} II`)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Your lists' })).toBeVisible()
 })

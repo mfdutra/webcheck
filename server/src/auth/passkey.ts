@@ -17,6 +17,7 @@ import { passkeys, sessions, users } from '../db/schema.ts'
 import { BadRequest, Conflict, NotFound } from '../errors.ts'
 import { type AuthProvider, countAllCredentials, signIn } from './provider.ts'
 import { currentUserId, requireUser } from './require-user.ts'
+import { assertNameIsFree, createUser } from './users.ts'
 
 const RP_NAME = 'WebCheck'
 const CHALLENGE_TTL_MS = 5 * 60 * 1000
@@ -110,6 +111,7 @@ export const passkeyProvider: AuthProvider = {
       { schema: { body: z.object({ name: userNameSchema }) } },
       async (request) => {
         const user = { id: randomUUID(), name: request.body.name }
+        await assertNameIsFree(db, user.name)
         const options = await registrationOptions(config, user)
         setCeremony(request, { kind: 'register', userId: user.id, name: user.name }, options.challenge)
         return options
@@ -128,7 +130,7 @@ export const passkeyProvider: AuthProvider = {
         const { challenge, userId, name } = await takeCeremony(request, 'register')
         const credential = await verifyRegistration(config, request.body.response, challenge)
         await db.transaction(async (tx) => {
-          await tx.insert(users).values({ id: userId, name })
+          await createUser(tx, { id: userId, name })
           await tx.insert(passkeys).values({ ...credential, userId, label: 'Passkey 1' })
         })
         await signIn(request, userId)

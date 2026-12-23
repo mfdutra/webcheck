@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { type CDPSession, expect, type Page } from '@playwright/test'
 
 /** Adds a virtual platform authenticator that approves every request. */
@@ -21,7 +22,7 @@ export const plugIn = async (cdp: CDPSession) =>
     })
   ).authenticatorId
 
-export const signUp = async (page: Page, name = 'Ada') => {
+export const signUp = async (page: Page, name = `Ada ${randomUUID()}`) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Create an account' }).click()
   await page.getByLabel('Your name').fill(name)
