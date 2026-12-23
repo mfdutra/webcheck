@@ -10,11 +10,12 @@ import { users } from '../src/db/schema.ts'
 
 export const ORIGIN = 'http://localhost:5173'
 
-const config: Config = {
+export const config: Config = {
   databaseUrl:
     process.env.TEST_DATABASE_URL ?? 'postgres://webcheck:webcheck@localhost:5432/webcheck_test',
   sessionSecret: 'test-secret-that-is-at-least-32-characters',
   origin: ORIGIN,
+  basePath: '/',
   rpId: 'localhost',
   port: 0,
   host: '127.0.0.1',

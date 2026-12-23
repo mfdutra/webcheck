@@ -22,7 +22,7 @@ export const plugIn = async (cdp: CDPSession) =>
   ).authenticatorId
 
 export const signUp = async (page: Page, name = 'Ada') => {
-  await page.goto('/')
+  await page.goto('./')
   await page.getByRole('button', { name: 'Create an account' }).click()
   await page.getByLabel('Your name').fill(name)
   await page.getByRole('button', { name: 'Create account' }).click()

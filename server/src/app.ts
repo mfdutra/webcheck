@@ -1,8 +1,8 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import helmet from '@fastify/helmet'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyServerOptions } from 'fastify'
+import Fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify'
 import {
   hasZodFastifySchemaValidationErrors,
   serializerCompiler,
@@ -33,7 +33,15 @@ export const buildApp = async ({
   providers = [passkeyProvider],
   logger = false,
 }: AppOptions) => {
-  const app = Fastify({ logger, trustProxy: config.trustProxy })
+  const { basePath } = config
+  const app = Fastify({
+    logger,
+    trustProxy: config.trustProxy,
+    // Routes are defined without the base path. Removing it here means that it
+    // does not matter whether the proxy has already done so.
+    rewriteUrl: ({ url = '/' }) =>
+      url.startsWith(basePath) ? url.slice(basePath.length - 1) : url,
+  })
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
 
@@ -58,7 +66,8 @@ export const buildApp = async ({
         upgradeInsecureRequests: config.origin.startsWith('https:') ? [] : null,
       },
     },
-    strictTransportSecurity: config.origin.startsWith('https:'),
+    // The app may share its domain, so it must not decide for the subdomains.
+    strictTransportSecurity: config.origin.startsWith('https:') && { includeSubDomains: false },
   })
 
   await app.register(
@@ -88,8 +97,21 @@ export const buildApp = async ({
 
   // In development Vite serves the client; in production this process does.
   if (existsSync(CLIENT_DIST)) {
+    const page = readFileSync(`${CLIENT_DIST}/index.html`, 'utf8').replace(
+      '<base href="/"',
+      () => `<base href="${basePath}"`,
+    )
+    const sendPage = (_request: FastifyRequest, reply: FastifyReply) =>
+      reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache').send(page)
+
+    app.get('/', sendPage)
+    app.get('/index.html', sendPage)
+    if (basePath !== '/') {
+      app.get(basePath.slice(0, -1), (_request, reply) => reply.redirect(basePath))
+    }
     await app.register(fastifyStatic, {
       root: CLIENT_DIST,
+      index: false,
       setHeaders: (reply, path) => {
         reply.header(
           'Cache-Control',
@@ -99,7 +121,7 @@ export const buildApp = async ({
     })
     app.setNotFoundHandler((request, reply) =>
       request.method === 'GET' && request.headers.accept?.includes('text/html')
-        ? reply.sendFile('index.html')
+        ? sendPage(request, reply)
         : reply.code(404).send({ code: 'NOT_FOUND', message: 'Not found' }),
     )
   }

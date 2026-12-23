@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 const send = async (path: string, init: RequestInit): Promise<Response> => {
-  const response = await fetch(`/api${path}`, init).catch(() => {
+  const response = await fetch(`api${path}`, init).catch(() => {
     onlineManager.setOnline(false)
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.')
   })
@@ -45,7 +45,7 @@ export const api = {
 
 /** Whether the server answers at all, whoever is signed in. */
 export const isReachable = () =>
-  fetch('/api/auth/providers').then(
+  fetch('api/auth/providers').then(
     (response) => response.ok,
     () => false,
   )

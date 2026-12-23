@@ -22,6 +22,9 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
   from `.env.production` (not committed).
 - The container migrates the database on start, then runs the server's TypeScript directly. Anything the
   server needs at runtime must be in `dependencies`, not `devDependencies`.
+- The app can be served under a path, taken from `ORIGIN`. The server strips it from requests and writes it
+  into `<base>` in `index.html`; the client is built with relative URLs. So never start a client URL with
+  `/` (except React Router paths). The e2e tests run both at the root and under `/webcheck/`.
 
 ## Auth
 

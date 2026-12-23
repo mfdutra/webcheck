@@ -20,7 +20,7 @@
     "db:migrate": "npm run db:migrate -w server",
     "typecheck": "npm run typecheck --workspaces && tsc -p e2e",
     "test": "npm test -w server",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && npm run db:migrate:test -w server && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

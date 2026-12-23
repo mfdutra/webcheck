@@ -14,7 +14,7 @@ const Layout = () => (
   <>
     <header className="topbar">
       <Link to="/" className="brand">
-        <img src="/icon.svg" alt="" width="28" height="28" />
+        <img src="icon.svg" alt="" width="28" height="28" />
         WebCheck
       </Link>
       <Link to="/account" className="icon-button" aria-label="Account">

@@ -11,7 +11,7 @@ import './styles.css'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-      <BrowserRouter>
+      <BrowserRouter basename={new URL(document.baseURI).pathname}>
         <App />
       </BrowserRouter>
       <Toaster position="bottom-center" theme="system" />

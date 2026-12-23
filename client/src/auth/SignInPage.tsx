@@ -6,7 +6,7 @@ export const SignInPage = () => {
   const providers = useProviders()
   return (
     <main className="sign-in">
-      <img src="/icon.svg" alt="" width="56" height="56" />
+      <img src="icon.svg" alt="" width="56" height="56" />
       <h1>WebCheck</h1>
       <p className="lead">Check lists you can run again and again.</p>
       {providers.isError && <LoadError onRetry={() => providers.refetch()} />}

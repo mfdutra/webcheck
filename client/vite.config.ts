@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // Relative, so that one build works under any path (see <base> in index.html).
+  base: './',
   plugins: [
     react(),
     VitePWA({
@@ -13,7 +15,8 @@ export default defineConfig({
         short_name: 'WebCheck',
         description: 'Check lists you can run again and again.',
         display: 'standalone',
-        start_url: '/',
+        start_url: '.',
+        scope: '.',
         theme_color: '#f4f7f6',
         background_color: '#f4f7f6',
         icons: [
@@ -30,7 +33,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2}'],
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/\/api\//],
       },
     }),
   ],

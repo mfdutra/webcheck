@@ -175,3 +175,26 @@ test('export lists to CSV and import them again', async ({ page }) => {
   await page.getByRole('link', { name: 'All lists' }).click()
   await expect(page.getByRole('link', { name: /Trip.*1 of 2 checked/ })).toHaveCount(2)
 })
+
+test('asks for nothing outside its base path', async ({ page, baseURL }) => {
+  const requested: string[] = []
+  page.on('request', (request) => requested.push(request.url()))
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Trip', { Clothes: ['Socks'] })
+  await page.reload()
+  await expect(page.getByLabel('List name')).toHaveValue('Trip')
+  await page.getByRole('link', { name: 'WebCheck' }).click()
+  await expect(page).toHaveURL(baseURL!)
+
+  const registration = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
+  expect(registration).toBe(baseURL)
+  const manifestUrl = await page.locator('link[rel=manifest]').evaluate((link) => (link as HTMLLinkElement).href)
+  const manifest = await (await page.request.get(manifestUrl)).json()
+  expect(new URL(manifest.start_url, manifestUrl).href).toBe(baseURL)
+  expect(new URL(manifest.scope, manifestUrl).href).toBe(baseURL)
+  expect((await page.request.get(new URL(manifest.icons[0].src, manifestUrl).href)).ok()).toBe(true)
+
+  expect(requested.length).toBeGreaterThan(5)
+  expect(requested.filter((url) => !url.startsWith(baseURL!))).toEqual([])
+})
