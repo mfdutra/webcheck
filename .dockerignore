@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.env*
+**/.DS_Store
+.git
+.claude
+e2e
+server/test
+test-results
+playwright-report
+*.md

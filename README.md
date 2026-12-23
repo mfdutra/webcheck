@@ -27,14 +27,42 @@ Needs Node 24+ and a Postgres server. The defaults expect Postgres on `localhost
 
 Do not run the two test suites at the same time: they share a database.
 
-## Production
+## Production with Docker
 
-`npm run build`, `npm run db:migrate`, then `npm start`. The server serves both the API and the client.
+The image holds the server and the built client. It needs a Postgres server and an HTTPS reverse proxy,
+since browsers only allow passkeys over HTTPS.
 
-- Put it behind an HTTPS proxy. Browsers only allow passkeys over HTTPS, or on `localhost`.
-- Set `ORIGIN` to the public URL. Passkeys are bound to its hostname, so moving to another hostname
-  later makes every existing passkey unusable.
-- Set `TRUST_PROXY` if the proxy is on another machine. It must send `X-Forwarded-Proto` and
-  `X-Forwarded-For`, or sign-in will not stick.
+1. Create the database, as a Postgres superuser:
+
+   ```sql
+   create role webcheck login password 'CHANGE_ME';
+   create database webcheck owner webcheck;
+   ```
+
+2. `cp .env.production.example .env.production`, then fill it in
+3. `docker compose up -d --build`
+4. Point the proxy at `http://127.0.0.1:3001`. It must send `X-Forwarded-Proto` and `X-Forwarded-For`, or
+   sign-in will not stick. For nginx:
+
+   ```nginx
+   location / {
+     proxy_pass http://127.0.0.1:3001;
+     proxy_set_header Host $host;
+     proxy_set_header X-Forwarded-For $remote_addr;
+     proxy_set_header X-Forwarded-Proto $scheme;
+     client_max_body_size 5m;
+   }
+   ```
+
+To update, get the new code and repeat step 3. Database migrations run each time the container starts, so
+back up the database first, and run a single container.
+
+Passkeys are bound to the hostname in `ORIGIN`. Moving to another hostname later makes every existing
+passkey unusable.
+
+To build on a Mac with Apple silicon for an Intel or AMD server:
+`docker build --platform linux/amd64 -t webcheck .`
+
+Without Docker: `npm run build`, `npm run db:migrate`, then `npm start`, with the same settings in `.env`.
 
 To try the app on a phone, it needs an HTTPS address too, such as a tunnel, with `ORIGIN` set to it.

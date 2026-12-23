@@ -1,0 +1,16 @@
+services:
+  webcheck:
+    build: .
+    image: webcheck
+    restart: unless-stopped
+    env_file: .env.production
+    ports:
+      # Only reachable from this machine, where the HTTPS proxy runs. If the proxy
+      # is on another machine, use "3001:3001" and firewall the port.
+      - "127.0.0.1:3001:3001"
+    extra_hosts:
+      # Lets DATABASE_URL use host.docker.internal for Postgres on this machine.
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

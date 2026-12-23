@@ -16,6 +16,13 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
 - Before finishing: `npm run typecheck`, `npm test`, `npm run test:e2e`. Run the two test suites one
   after the other, since they share the `webcheck_test` database.
 
+## Deployment
+
+- `Dockerfile` and `compose.yaml` run only the app: Postgres and the HTTPS proxy are external. Settings come
+  from `.env.production` (not committed).
+- The container migrates the database on start, then runs the server's TypeScript directly. Anything the
+  server needs at runtime must be in `dependencies`, not `devDependencies`.
+
 ## Auth
 
 - A sign-in method is an `AuthProvider` (`server/src/auth/provider.ts`). It owns its credential table and
