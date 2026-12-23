@@ -146,3 +146,32 @@ test('add a second passkey, then remove the first', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click()
   await expect(page.getByRole('heading', { name: 'Your lists' })).toBeVisible()
 })
+
+test('export lists to CSV and import them again', async ({ page }) => {
+  await addAuthenticator(page)
+  await signUp(page)
+  await createList(page, 'Trip', { Clothes: ['Socks', 'Hat'] })
+  await page.getByRole('link', { name: 'Done' }).click()
+  await page.getByRole('checkbox', { name: 'Hat' }).click()
+  await expect(page.getByRole('status')).toHaveText('1 of 2 checked')
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('link', { name: 'Account' }).click()
+
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export CSV' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toMatch(/^webcheck-\d{4}-\d\d-\d\d\.csv$/)
+
+  const choose = async (file: string | { name: string; mimeType: string; buffer: Buffer }) => {
+    const choosing = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Import CSV' }).click()
+    await (await choosing).setFiles(file)
+  }
+  await choose({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('nonsense') })
+  await expect(page.getByText('The first row must have the columns')).toBeVisible()
+  await choose(await download.path())
+  await expect(page.getByText('Imported 1 list with 2 entries.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'All lists' }).click()
+  await expect(page.getByRole('link', { name: /Trip.*1 of 2 checked/ })).toHaveCount(2)
+})

@@ -341,6 +341,12 @@ dialog::backdrop {
   margin-top: 8px;
 }
 
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* ---------- Sign in ---------- */
 
 .sign-in {

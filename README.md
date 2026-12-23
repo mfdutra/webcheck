@@ -3,6 +3,10 @@
 Reusable check lists, as an installable web app. Each user has their own lists; a list has sections,
 and a section has entries. Sign-in is by passkey only.
 
+The account page exports all lists to a CSV file and imports the same format. The columns are `List`,
+`Section`, `Entry` and `Checked` (`yes` or `no`, optional), with one row per entry. Neighbouring rows with
+the same names belong together. Importing always adds new lists.
+
 ## Development
 
 Needs Node 24+ and a Postgres server. The defaults expect Postgres on `localhost:5432` with an

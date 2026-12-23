@@ -42,12 +42,12 @@ export const createTestApp = async () => {
 
   const createClient = () => {
     let cookie: string | undefined
-    return async (method: InjectOptions['method'], url: string, payload?: object) => {
+    return async (method: InjectOptions['method'], url: string, payload?: object, headers = {}) => {
       const response = await app.inject({
         method,
         url: `/api${url}`,
         payload,
-        headers: { origin: ORIGIN, ...(cookie && { cookie }) },
+        headers: { origin: ORIGIN, ...(cookie && { cookie }), ...headers },
       })
       const [set] = response.cookies
       if (set) cookie = `${set.name}=${encodeURIComponent(set.value)}`

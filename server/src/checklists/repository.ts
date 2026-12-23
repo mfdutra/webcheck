@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import type { Checklist, Entry, EntryUpdate, Layout, Section } from '@webcheck/shared'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Db } from '../db/index.ts'
 import { checklists, entries, sections } from '../db/schema.ts'
+import type { ImportedChecklist } from './csv.ts'
 
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && new Set(a).size === a.length && new Set(a).isSubsetOf(new Set(b))
@@ -60,6 +62,48 @@ export const createChecklistRepository = (db: Db) => {
         .values({ userId, title })
         .returning({ id: checklists.id, title: checklists.title })
       return { ...row!, sections: [] }
+    },
+
+    /** Adds whole lists at once, keeping their order: the first is shown first. */
+    addAll: (userId: string, lists: ImportedChecklist[]) => {
+      const now = Date.now()
+      const listRows = lists.map(({ title, sections }, index) => ({
+        id: randomUUID(),
+        title,
+        // Lists are shown newest first.
+        created_at: new Date(now - index).toISOString(),
+        sections,
+      }))
+      const sectionRows = listRows.flatMap((list) =>
+        list.sections.map(({ title, entries }, position) => ({
+          id: randomUUID(),
+          checklist_id: list.id,
+          title,
+          position,
+          entries,
+        })),
+      )
+      const entryRows = sectionRows.flatMap((section) =>
+        section.entries.map((entry, position) => ({ ...entry, section_id: section.id, position })),
+      )
+      // Sent as JSON because a large import would exceed the limit on query parameters.
+      return db.transaction(async (tx) => {
+        await tx.execute(sql`
+          insert into ${checklists} (id, user_id, title, created_at)
+          select id, ${userId}::uuid, title, created_at
+          from jsonb_to_recordset(${JSON.stringify(listRows)}::jsonb)
+            as v(id uuid, title text, created_at timestamptz)`)
+        await tx.execute(sql`
+          insert into ${sections} (id, checklist_id, title, position)
+          select id, checklist_id, title, position
+          from jsonb_to_recordset(${JSON.stringify(sectionRows)}::jsonb)
+            as v(id uuid, checklist_id uuid, title text, position int)`)
+        await tx.execute(sql`
+          insert into ${entries} (section_id, text, checked, position)
+          select section_id, text, checked, position
+          from jsonb_to_recordset(${JSON.stringify(entryRows)}::jsonb)
+            as v(section_id uuid, text text, checked boolean, position int)`)
+      })
     },
 
     rename: async (userId: string, id: string, title: string) =>

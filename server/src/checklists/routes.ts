@@ -4,6 +4,7 @@ import {
   entryCreateSchema,
   entrySchema,
   entryUpdateSchema,
+  importResultSchema,
   layoutSchema,
   sectionProgress,
   sectionSchema,
@@ -15,7 +16,10 @@ import { z } from 'zod'
 import { currentUserId, requireUser } from '../auth/require-user.ts'
 import type { Db } from '../db/index.ts'
 import { Conflict, NotFound } from '../errors.ts'
+import { fromCsv, toCsv } from './csv.ts'
 import { createChecklistRepository } from './repository.ts'
+
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 const found = <T>(value: T | undefined, what: string): T => {
   if (value === undefined) throw new NotFound(what)
@@ -89,6 +93,35 @@ export const checklistRoutes = async (instance: FastifyInstance, { db }: { db: D
       )
       if (!applied) throw new Conflict('This list was changed elsewhere. Please try again.')
       return reply.code(204).send()
+    },
+  )
+
+  /* CSV export and import */
+
+  app.addContentTypeParser('text/csv', { parseAs: 'buffer' }, (_request, body, done) =>
+    done(null, body),
+  )
+
+  app.get('/checklists/export', async (request, reply) =>
+    reply
+      .type('text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="webcheck.csv"')
+      .send(toCsv(await repository.list(currentUserId(request)))),
+  )
+
+  app.post(
+    '/checklists/import',
+    {
+      bodyLimit: MAX_IMPORT_BYTES,
+      schema: { body: z.instanceof(Buffer), response: { 201: importResultSchema } },
+    },
+    async (request, reply) => {
+      const lists = fromCsv(request.body)
+      await repository.addAll(currentUserId(request), lists)
+      return reply.code(201).send({
+        lists: lists.length,
+        entries: lists.flatMap((list) => list.sections.flatMap((section) => section.entries)).length,
+      })
     },
   )
 

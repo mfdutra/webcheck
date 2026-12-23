@@ -79,3 +79,10 @@ export const sectionProgress = ({ id, entries }: Section): SectionProgress => ({
   total: entries.length,
   checked: entries.filter((entry) => entry.checked).length,
 })
+
+/** What a CSV import added. */
+export const importResultSchema = z.object({
+  lists: z.number().int(),
+  entries: z.number().int(),
+})
+export type ImportResult = z.infer<typeof importResultSchema>

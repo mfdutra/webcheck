@@ -31,6 +31,8 @@ Reusable check lists (list → sections → entries). TypeScript npm workspaces.
 - Every repository method takes the user ID and filters by owner. Other users' rows give 404, not 403.
 - Order is set by `PUT /checklists/:id/layout`, which must list exactly the current sections and entries,
   otherwise it returns 409.
+- CSV import (`server/src/checklists/csv.ts`) only ever adds lists, all or nothing. An export must import back
+  exactly, including empty and same-named lists and sections.
 - Offline is read-only by design. "Offline" means the server is unreachable, not `navigator.onLine`
   (`client/src/query.ts`). Query results persist in IndexedDB and are cleared on sign-out.
 - List edits go through `useEdit` (`client/src/checklists/queries.ts`): run in order, optimistic, and
