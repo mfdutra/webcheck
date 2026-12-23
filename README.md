@@ -13,6 +13,10 @@ You can use the app at https://mfdutra.com/webcheck/ for free. It is run on a be
 guarantee of availability or data integrity: it may be offline at times, and data may be lost. Export your
 lists from the account page now and then to keep a copy of your own.
 
+**Privacy:** your lists are not encrypted in the database, so as the person hosting the app I can technically
+read them. I don't intend to do anything with your data, but please don't store anything sensitive there. If
+that matters to you, you can host your own copy.
+
 ## Development
 
 Needs Node 24+ and a Postgres server. The defaults expect Postgres on `localhost:5432` with an
